@@ -1,0 +1,122 @@
+# AOEStar: rebuild the guides on Polestar's latest release, every day.
+#
+# Checks out this pack and Polestar's release branch (fitzforge/polestar
+# main) side by side, finds the farms in Polestar's newest data, rebuilds the
+# guides, then lints, compiles and playtests them. When the guides changed,
+# it commits them and publishes a release with the addon zip. A failure
+# opens an issue and nothing is pushed.
+
+name: AOEStar update
+
+on:
+  schedule:
+    - cron: "37 7 * * *" # daily, 07:37 UTC
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: Publish a release even when nothing changed
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: aoestar-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out AOEStar
+        uses: actions/checkout@v4
+        with:
+          path: aoestar
+
+      - name: Check out Polestar
+        uses: actions/checkout@v4
+        with:
+          repository: fitzforge/polestar
+          ref: main
+          path: polestar
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+
+      - name: Cache forge build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: polestar/rust
+
+      - name: Rebuild and check the AOE guides
+        env:
+          POLESTAR_ROOT: ${{ github.workspace }}/polestar
+        run: bash aoestar/tools/ci.sh
+
+      - name: Commit
+        id: commit
+        working-directory: aoestar
+        run: |
+          git config user.name "aoestar-update[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf dist
+          if [ -z "$(git status --porcelain)" ] && [ "${{ inputs.force_release }}" != "true" ]; then
+            echo "Guides unchanged."
+            exit 0
+          fi
+          version="$(date -u +%Y.%-m.%-d).${GITHUB_RUN_NUMBER}"
+          python3 -I - "$version" <<'PY'
+          import json, sys
+          d = json.load(open("pack.json"))
+          d["version"] = sys.argv[1]
+          open("pack.json", "w").write(json.dumps(d, indent="\t", ensure_ascii=False) + "\n")
+          PY
+          polestar=$(python3 -I -c 'import json;print(json.load(open("../polestar/package.json"))["version"])')
+          git add -A
+          git commit -q -m "AOEStar $version: guides rebuilt on Polestar $polestar"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "polestar=$polestar" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        if: steps.commit.outputs.release == 'true'
+        working-directory: aoestar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$GITHUB_WORKSPACE/polestar/rust/target/release:$PATH"
+          forge release pack
+          version="${{ steps.commit.outputs.version }}"
+          polestar="${{ steps.commit.outputs.polestar }}"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          AOEStar $version, built on Polestar $polestar.
+
+          A community addon for Polestar. Install Polestar first (CurseForge or the Polestar Client), then unzip
+          **PolestarPack_AOEStar-$version.zip** into \`World of Warcraft/_forever_/Interface/AddOns\`.
+          In game: Polestar's guide menu, Community guides, AOEStar.
+          EOF
+          gh release create "v$version" dist/*.zip --target "$(git rev-parse HEAD)" \
+            --title "AOEStar $version (Polestar $polestar)" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Report a failure
+        if: failure()
+        working-directory: aoestar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          title="AOEStar update failed"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "Still failing: $run_url"
+          else
+            gh issue create --title "$title" --body "The daily rebuild on Polestar's latest release stopped (rebuild, lint, compile, playtest or release). Nothing was pushed unless the log says so. Run: $run_url"
+          fi

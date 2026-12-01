@@ -1,0 +1,52 @@
+# AOEStar: check a change before it lands. Rebuilds the farms and guides on
+# Polestar's latest release, lints, compiles and playtests them, and fails
+# when the committed guides differ from what the tools produce.
+
+name: AOEStar check
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: aoestar
+
+      - uses: actions/checkout@v4
+        with:
+          repository: fitzforge/polestar
+          ref: main
+          path: polestar
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: polestar/rust
+
+      - name: Rebuild and check the AOE guides
+        env:
+          POLESTAR_ROOT: ${{ github.workspace }}/polestar
+        run: bash aoestar/tools/ci.sh
+
+      - name: Committed guides match the tools
+        working-directory: aoestar
+        run: |
+          if [ -n "$(git status --porcelain -- guides farms ROUTES.md)" ]; then
+            git --no-pager diff --stat
+            echo "::error::guides, farms or ROUTES.md differ from what the tools produce on Polestar's latest release: run tools/ci.sh and commit the result."
+            exit 1
+          fi
