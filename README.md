@@ -36,6 +36,11 @@ The whole route, level by level, is in [ROUTES.md](ROUTES.md).
    into `World of Warcraft/_forever_/Interface/AddOns`.
 3. In game, open Polestar's guide menu → **Community guides** → **AOEStar**, and pick your faction's route.
 
+## Support
+
+Report problems with AOEStar on this repository's **Issues** page, not to Polestar: Polestar's authors
+don't make or support it. Say your faction, level and the step's title.
+
 ## How it stays up to date
 
 The **AOEStar update** workflow ([.github/workflows/update.yml](.github/workflows/update.yml)) runs every
@@ -65,7 +70,7 @@ Nothing in the guide is typed by hand. Every mob, quest, coordinate and dungeon 
 To run it locally, clone Polestar next to this repository and run
 `POLESTAR_ROOT=../polestar tools/ci.sh` (Node 24+, Lua 5.1, Rust and Python 3). To change the route,
 edit `video/spots.json` or the tools and run it again. The **AOEStar check** workflow runs the same on
-every pull request.
+every pull request. The repository also opens ready to use in GitHub Codespaces (`.devcontainer/`).
 
 ## Licence
 
