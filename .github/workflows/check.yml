@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the pull request cancels the run for the older one.
+concurrency:
+  group: aoestar-check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
