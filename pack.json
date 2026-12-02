@@ -2,7 +2,7 @@
 	"id": "aoestar",
 	"title": "AOEStar",
 	"author": "EvanRMora",
-	"version": "0.1.0",
+	"version": "2026.12.2.1",
 	"license": "GPL-3.0-only",
 	"notes": "AOE leveling farms 10-60 for Polestar: the best mob packs for each level, the quests that sync with them, and when to stop for a dungeon.",
 	"source": "Generated from Polestar's reference data by tools/find_farms.py and tools/build_guides.py",
