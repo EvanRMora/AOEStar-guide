@@ -175,8 +175,8 @@ step AOE: Rog'mar trainees (Riverglades)
   note Also good at these levels: Trogs and rock elementals in the south (Badlands 51.0,67.4).
   note Also good at these levels: Mudfin murlocs in the river, south-west Riverglades (Riverglades 51.5,80.0).
   accept 95064 "Preventative Measures" optional @59.43,63.92 live
-  kill 256749 "Rog'mar Trainee" x12 quest 95064.1 optional @63.6,39.0 live
-  goto 63.6,39.0 live "AOE pack: Rog'mar trainees" r 30
+  kill 256749 "Rog'mar Trainee" x12 quest 95064.1 optional @63.3,38.0 live
+  goto 63.3,38.0 live "AOE pack: Rog'mar trainees" r 30
   level 43
 
 step Hand in: Preventative Measures
